@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Kitchen | Flavor Club</title>
+    <script>
+        if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.classList.add('dark-theme');
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root { --fc-bg: #F8F8F8; --fc-surface: #ffffff; --fc-text: #1C1C1C; --fc-accent: #EF4F5F; --fc-card-border: #E8E8E8; }
+        .dark-theme { --fc-bg: #0b0b0f; --fc-surface: #12141b; --fc-text: #f3f4f6; --fc-card-border: #2a2a2a; }
+        body { background-color: var(--fc-bg); color: var(--fc-text); transition: 0.3s; }
+        .profile-card { background: var(--fc-surface); border: 1px solid var(--fc-card-border); border-radius: 24px; transition: transform 0.2s; }
+        .profile-card:hover { transform: translateY(-2px); }
+    </style>
+</head>
+<body class="p-4 md:p-8 font-['Plus_Jakarta_Sans'] min-h-screen">
+    <div class="max-w-4xl mx-auto">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-12">
+            <div>
+                <h1 class="text-4xl font-black tracking-tighter">My Kitchen 👨‍🍳</h1>
+                <p class="text-[color:var(--fc-accent)] font-bold opacity-80" id="usernameDisplay">@chef</p>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <button onclick="toggleTheme()" class="p-3 rounded-2xl border border-[color:var(--fc-card-border)] bg-[color:var(--fc-surface)] hover:scale-105 transition">
+                    <span id="themeIcon">🌙</span>
+                </button>
+                <a href="/" class="px-6 py-3 rounded-2xl bg-[color:var(--fc-surface)] border border-[color:var(--fc-card-border)] font-bold hover:text-[color:var(--fc-accent)] transition">
+                    Back to Feed
+                </a>
+                <button onclick="logout()" class="px-6 py-3 rounded-2xl bg-red-500/10 text-red-500 font-bold hover:bg-red-500 hover:text-white transition">
+                    Logout
+                </button>
+            </div>
+        </div>
+
+        <div class="flex flex-col md:flex-row items-center justify-between gap-6 mb-12">
+            <div class="flex items-center gap-6">
+                <div class="w-24 h-24 bg-[color:var(--fc-accent)] rounded-full flex items-center justify-center text-4xl text-white font-black shadow-lg shadow-red-500/20">
+                    <span id="userInitial">F</span>
+                </div>
+                <div>
+                    <h2 class="text-4xl font-black tracking-tighter" id="profileName">Chef</h2>
+                    <p class="opacity-60 font-bold" id="postCount">0 Recipes Shared</p>
+                </div>
+            </div>
+
+            <a href="/upload" 
+               class="bg-[color:var(--fc-accent)] text-white px-6 py-3 rounded-2xl font-extrabold flex items-center gap-2 hover:scale-105 transition-transform shadow-lg shadow-red-500/20">
+                <span>+</span> Post New Dish
+            </a>
+        </div>
+
+        <h2 class="text-xl font-bold mb-6">Your Recipes</h2>
+        <div id="myPosts" class="grid grid-cols-1 gap-6 mb-12"></div>
+
+        <div class="mt-20 border-t border-red-200 dark:border-red-900/30 pt-8">
+            <h3 class="text-red-500 font-bold text-sm tracking-widest uppercase mb-4">Danger Zone</h3>
+            <div class="profile-card p-6 border-red-100 dark:border-red-900/20">
+                <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                    <div>
+                        <p class="font-bold">Delete Account</p>
+                        <p class="text-sm opacity-60">This will permanently remove your profile and all shared recipes.</p>
+                    </div>
+                    <button onclick="deleteAccount()" class="px-6 py-2 rounded-xl border border-red-500 text-red-500 font-bold hover:bg-red-500 hover:text-white transition text-sm">
+                        Delete Kitchen
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const myUsername = localStorage.getItem('username');
+
+        if (!token) window.location.href = "/login";
+        
+        if (myUsername) {
+            document.getElementById('usernameDisplay').innerText = `@${myUsername}`;
+            document.getElementById('profileName').innerText = myUsername;
+            document.getElementById('userInitial').innerText = myUsername[0].toUpperCase();
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark-theme');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            updateThemeIcon(isDark);
+        }
+
+        function updateThemeIcon(isDark) {
+            document.getElementById('themeIcon').innerText = isDark ? '☀️' : '🌙';
+        }
+
+        // Combined Rendering Logic
+        async function loadMyPosts() {
+            try {
+                const res = await fetch('/posts');
+                const allPosts = await res.json();
+                const userPosts = allPosts.filter(p => p.username === myUsername);
+                
+                document.getElementById('postCount').innerText = `${userPosts.length} Recipes Shared`;
+
+                const container = document.getElementById('myPosts');
+                if (userPosts.length === 0) {
+                    container.innerHTML = `<div class="p-12 text-center profile-card opacity-50 border-dashed"><p>No recipes yet.</p></div>`;
+                    return;
+                }
+
+                container.innerHTML = userPosts.map(p => `
+                    <article class="profile-card p-6 flex flex-col md:flex-row gap-6 items-center">
+                        ${p.image_url ? `<img src="${p.image_url}" class="w-32 h-32 object-cover rounded-2xl">` : `<div class="w-32 h-32 bg-[color:var(--fc-bg)] rounded-2xl flex items-center justify-center text-3xl">🍲</div>`}
+                        <div class="flex-grow text-center md:text-left">
+                            <h3 class="text-xl font-extrabold mb-1">${p.title}</h3>
+                            <p class="text-sm opacity-60 line-clamp-2 mb-4">${p.body}</p>
+                            
+                            <div class="flex gap-4 justify-center md:justify-start">
+                                <button onclick="openEditModal(${p.id})" class="text-xs font-bold border border-[color:var(--fc-accent)] text-[color:var(--fc-accent)] px-3 py-1 rounded-lg hover:bg-[color:var(--fc-accent)] hover:text-white transition">
+                                    Edit Dish
+                                </button>
+                                <button onclick="deletePost(${p.id})" class="text-xs font-bold text-red-500 hover:underline">
+                                    Delete Recipe
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `).join('');
+            } catch (err) { console.error(err); }
+        }
+
+        function openEditModal(postId) {
+            // Redirects to upload page with the post ID as a URL parameter
+            window.location.href = `/upload?edit=${postId}`;
+        }
+
+        async function deletePost(id) {
+            if(!confirm("Delete this recipe?")) return;
+            const res = await fetch(`/posts/${id}`, { 
+                method: 'DELETE', 
+                headers: { 'Authorization': `Bearer ${token}` } 
+            });
+            if(res.ok) loadMyPosts();
+        }
+
+        async function deleteAccount() {
+            if(!confirm("PERMANENTLY DELETE ACCOUNT?")) return;
+            const res = await fetch('/users/me', { 
+                method: 'DELETE', 
+                headers: { 'Authorization': `Bearer ${token}` } 
+            });
+            if(res.ok) logout();
+        }
+
+        function logout() { localStorage.clear(); window.location.href = "/login"; }
+        
+        updateThemeIcon(document.documentElement.classList.contains('dark-theme'));
+        loadMyPosts();
+    </script>
+</body>
+</html>

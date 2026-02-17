@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Flavor Club</title>
+    
+    <script>
+        if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.classList.add('dark-theme');
+        }
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        :root {
+            --fc-bg: #F8F8F8;
+            --fc-surface: #ffffff;
+            --fc-text: #1C1C1C;
+            --fc-muted: #696969;
+            --fc-accent: #EF4F5F;
+            --fc-card-border: #E8E8E8;
+        }
+
+        .dark-theme {
+            --fc-bg: #0b0b0f;
+            --fc-surface: #12141b;
+            --fc-text: #f3f4f6;
+            --fc-muted: #9ca3af;
+            --fc-card-border: #2a2a2a;
+        }
+
+        body { 
+            background-color: var(--fc-bg); 
+            color: var(--fc-text);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: background-color 0.3s ease;
+        }
+
+        .login-card {
+            background-color: var(--fc-surface);
+            border: 1px solid var(--fc-card-border);
+            border-radius: 24px;
+        }
+
+        input {
+            background-color: var(--fc-bg);
+            border: 1px solid var(--fc-card-border);
+            color: var(--fc-text);
+        }
+        
+        input:focus {
+            border-color: var(--fc-accent);
+            outline: none;
+            ring: 2px var(--fc-accent);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-6">
+
+    <div class="login-card w-full max-w-md p-8 shadow-xl">
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-black text-[color:var(--fc-accent)] mb-2">FLAVOR CLUB</h1>
+            <h2 class="text-xl font-bold">Welcome Back</h2>
+            <p class="text-[color:var(--fc-muted)] text-sm">Please enter your details to sign in.</p>
+        </div>
+
+        <form id="loginForm" class="space-y-6">
+            <div>
+                <label class="block text-sm font-bold mb-2" for="email">Email Address</label>
+                <input type="email" id="email" required 
+                       class="w-full px-4 py-3 rounded-xl transition-all" 
+                       placeholder="chef@flavorclub.com">
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold mb-2" for="password">Password</label>
+                <input type="password" id="password" required 
+                       class="w-full px-4 py-3 rounded-xl transition-all" 
+                       placeholder="••••••••">
+            </div>
+
+            <div class="flex items-center justify-between text-xs font-bold">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" class="rounded border-[color:var(--fc-card-border)]"> Remember me
+                </label>
+                <a href="#" class="text-[color:var(--fc-accent)]">Forgot password?</a>
+            </div>
+
+            <button type="submit" id="loginBtn" 
+                    class="w-full bg-[color:var(--fc-accent)] text-white font-bold py-4 rounded-xl hover:brightness-110 transition-all shadow-lg shadow-red-500/20">
+                Sign In
+            </button>
+        </form>
+
+        <p class="text-center mt-8 text-sm font-semibold">
+            New to the club? 
+            <a href="/register" class="text-[color:var(--fc-accent)] underline">Create account</a>
+        </p>
+    </div>
+
+    <script>
+        const loginForm = document.getElementById('loginForm');
+        
+        loginForm.onsubmit = async (e) => {
+            e.preventDefault();
+            
+            const btn = document.getElementById('loginBtn');
+            const originalText = btn.innerText;
+            
+            btn.innerText = "Authenticating...";
+            btn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('username', document.getElementById('email').value); 
+            formData.append('password', document.getElementById('password').value);
+
+            try {
+                const response = await fetch('/auth/login', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    // Store session data
+                    localStorage.setItem('token', data.access_token);
+                    localStorage.setItem('username', data.user.username);
+                    // Redirect to home using clean route
+                    window.location.href = "/"; 
+                } else {
+                    const errorData = await response.json();
+                    alert(errorData.detail || "Invalid email or password.");
+                    btn.innerText = originalText;
+                    btn.disabled = false;
+                }
+            } catch (err) {
+                alert("Connection error. Is the server running?");
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>

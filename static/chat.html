@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chef Chat | Flavor Club</title>
+    <script>
+        if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.classList.add('dark-theme');
+        }
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root { --fc-bg: #F8F8F8; --fc-surface: #ffffff; --fc-text: #1C1C1C; --fc-accent: #EF4F5F; --fc-card-border: #E8E8E8; }
+        .dark-theme { --fc-bg: #0b0b0f; --fc-surface: #12141b; --fc-text: #f3f4f6; --fc-card-border: #2a2a2a; }
+        body { background-color: var(--fc-bg); color: var(--fc-text); transition: 0.3s; }
+        .sidebar { background-color: var(--fc-surface); border-right: 1px solid var(--fc-card-border); }
+        .msg-me { background-color: var(--fc-accent); color: white; align-self: flex-end; border-radius: 18px 18px 2px 18px; }
+        .msg-them { background-color: var(--fc-surface); border: 1px solid var(--fc-card-border); color: var(--fc-text); align-self: flex-start; border-radius: 18px 18px 18px 2px; }
+        .active-user { border-left: 4px solid var(--fc-accent); background-color: var(--fc-bg); }
+    </style>
+</head>
+<body class="h-screen flex font-['Plus_Jakarta_Sans']">
+
+    <aside class="w-80 sidebar flex flex-col">
+        <div class="p-6 border-b border-[color:var(--fc-card-border)] flex justify-between items-center">
+            <h2 class="font-extrabold text-[color:var(--fc-accent)] text-xl">Chefs</h2>
+            <a href="/" class="text-xl opacity-50 hover:opacity-100">✕</a>
+        </div>
+        <div id="userList" class="overflow-y-auto flex-grow">
+            </div>
+    </aside>
+
+    <main class="flex-grow flex flex-col bg-[color:var(--fc-bg)]">
+        <div id="chatHeader" class="p-6 border-b border-[color:var(--fc-card-border)] font-bold bg-[color:var(--fc-surface)]">
+            Select a chef to start cooking ideas
+        </div>
+        
+        <div id="messageDisplay" class="flex-grow p-6 overflow-y-auto flex flex-col gap-3">
+            </div>
+
+        <div class="p-4 border-t border-[color:var(--fc-card-border)] bg-[color:var(--fc-surface)] flex gap-2">
+            <input id="msgInput" type="text" 
+                   class="flex-grow p-3 rounded-xl border border-[color:var(--fc-card-border)] bg-[color:var(--fc-bg)] text-[color:var(--fc-text)] outline-none focus:ring-2 focus:ring-[color:var(--fc-accent)]" 
+                   placeholder="Type a message...">
+            <button onclick="send()" class="bg-[color:var(--fc-accent)] text-white px-6 rounded-xl font-bold hover:brightness-110 transition">Send</button>
+        </div>
+    </main>
+
+    <script>
+        const myUser = localStorage.getItem('username');
+        const token = localStorage.getItem('token');
+        let currentTarget = null;
+        let socket = null;
+
+        if (!token || !myUser) window.location.href = "/login";
+
+        async function init() {
+            // 1. Setup WebSocket
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            socket = new WebSocket(`${protocol}//${window.location.host}/ws/${myUser}`);
+
+            socket.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                // Real-time update: only render if the message is from the person we are currently viewing
+                if (data.sender === currentTarget) {
+                    renderMessage(data.sender, data.content);
+                } else {
+                    // Visual cue for other users could be added here
+                    console.log("New message from:", data.sender);
+                }
+            };
+
+            socket.onclose = () => console.log("WebSocket connection closed.");
+
+            // 2. Load User List
+            try {
+                const res = await fetch('/users');
+                const users = await res.json();
+                const list = document.getElementById('userList');
+                list.innerHTML = users.filter(u => u !== myUser).map(u => `
+                    <div id="user-item-${u}" onclick="selectUser('${u}')" 
+                         class="p-4 border-b border-[color:var(--fc-card-border)] cursor-pointer hover:bg-[color:var(--fc-bg)] transition font-semibold">
+                        @${u}
+                    </div>
+                `).join('');
+
+                // 3. Handle Direct Chat from URL
+                const urlParams = new URLSearchParams(window.location.search);
+                const userParam = urlParams.get('user');
+                if (userParam) selectUser(userParam);
+            } catch (err) {
+                console.error("Initialization failed:", err);
+            }
+        }
+
+        async function selectUser(username) {
+            currentTarget = username;
+            
+            // UI Updates
+            document.getElementById('chatHeader').innerText = `Chatting with @${username}`;
+            const container = document.getElementById('messageDisplay');
+            container.innerHTML = '<p class="text-center opacity-50">Loading flavor history...</p>';
+
+            // Highlight active user in sidebar
+            document.querySelectorAll('[id^="user-item-"]').forEach(el => el.classList.remove('active-user'));
+            document.getElementById(`user-item-${username}`)?.classList.add('active-user');
+
+            // Fetch History from Backend
+            try {
+                const res = await fetch(`/messages/${myUser}/${username}`);
+                const history = await res.json();
+                container.innerHTML = ''; // Clear loading
+                history.forEach(msg => {
+                    renderMessage(msg.sender_username, msg.content);
+                });
+            } catch (err) {
+                console.error("Failed to load history:", err);
+                container.innerHTML = '<p class="text-center text-red-500">Error loading messages.</p>';
+            }
+        }
+
+        function renderMessage(sender, text) {
+            const isMe = sender === myUser;
+            const container = document.getElementById('messageDisplay');
+            const div = document.createElement('div');
+            div.className = `max-w-[70%] p-3 shadow-sm ${isMe ? 'msg-me' : 'msg-them'}`;
+            div.innerText = text;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function send() {
+            const input = document.getElementById('msgInput');
+            if (!input.value.trim() || !currentTarget) return;
+
+            const messageData = { to: currentTarget, content: input.value };
+            
+            if (socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify(messageData));
+                renderMessage(myUser, input.value); // Optimistic UI update
+                input.value = '';
+            } else {
+                alert("Connection lost. Please refresh the page.");
+            }
+        }
+
+        document.getElementById('msgInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') send();
+        });
+
+        init();
+    </script>
+</body>
+</html>

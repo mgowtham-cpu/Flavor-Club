@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recipe Studio | Flavor Club</title>
+    
+    <script>
+        // Apply theme immediately to prevent flicker
+        if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.classList.add('dark-theme');
+        }
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        :root {
+            --fc-bg: #F8F8F8; --fc-surface: #ffffff; --fc-text: #1C1C1C;
+            --fc-muted: #696969; --fc-accent: #EF4F5F; --fc-card-border: #E8E8E8;
+        }
+
+        .dark-theme {
+            --fc-bg: #0b0b0f; --fc-surface: #12141b; --fc-text: #f3f4f6;
+            --fc-muted: #9ca3af; --fc-card-border: #2a2a2a;
+        }
+
+        body { 
+            background-color: var(--fc-bg); color: var(--fc-text);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            display: flex; align-items: center; justify-content: center; 
+            min-height: 100vh; transition: background-color 0.3s ease;
+        }
+
+        .upload-card { 
+            background: var(--fc-surface); padding: 2.5rem; 
+            border-radius: 32px; border: 1px solid var(--fc-card-border); 
+            width: 100%; max-width: 480px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
+        }
+
+        input, textarea { 
+            width: 100%; padding: 14px; margin-bottom: 1.25rem; 
+            border-radius: 16px; border: 1px solid var(--fc-card-border); 
+            background: var(--fc-bg); color: var(--fc-text);
+            transition: all 0.2s ease;
+        }
+
+        input:focus, textarea:focus {
+            outline: none; border-color: var(--fc-accent);
+            box-shadow: 0 0 0 4px rgba(239, 79, 95, 0.1);
+        }
+
+        .file-input-wrapper {
+            position: relative; border: 2px dashed var(--fc-card-border);
+            border-radius: 16px; padding: 1.5rem; text-align: center;
+            margin-bottom: 1.5rem; cursor: pointer; transition: all 0.2s ease;
+        }
+
+        .file-input-wrapper:hover {
+            border-color: var(--fc-accent); background: rgba(239, 79, 95, 0.02);
+        }
+
+        #imagePreview {
+            width: 100%; height: 180px; object-fit: cover;
+            border-radius: 12px; margin-bottom: 10px; display: none;
+        }
+    </style>
+</head>
+<body class="p-6">
+
+    <div class="upload-card">
+        <header class="mb-8">
+            <h2 id="pageTitle" class="text-3xl font-black tracking-tighter mb-2">New Recipe 🍳</h2>
+            <p id="pageSubtitle" class="text-[color:var(--fc-muted)] text-sm">Share your culinary masterpiece with the club.</p>
+        </header>
+
+        <form id="uploadForm">
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-widest mb-2 opacity-60">Dish Information</label>
+                <input type="text" id="title" placeholder="What are we cooking?" required>
+                <textarea id="body" placeholder="Describe the steps, ingredients, or story..." rows="5" required></textarea>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-xs font-bold uppercase tracking-widest mb-2 opacity-60">Visuals</label>
+                <div class="file-input-wrapper" onclick="document.getElementById('image').click()">
+                    <img id="imagePreview" src="" alt="Preview">
+                    <span id="fileName" class="text-sm opacity-60 font-bold">Click to upload a tasty photo</span>
+                    <input type="file" id="image" accept="image/*" class="hidden" onchange="handleFileSelect(this)">
+                </div>
+            </div>
+
+            <button type="submit" id="submitBtn" 
+                    class="w-full bg-[color:var(--fc-accent)] text-white py-4 rounded-2xl font-extrabold text-lg hover:brightness-110 transition-all shadow-lg shadow-red-500/20">
+                Post to Club
+            </button>
+            
+            <a href="/" class="block text-center mt-6 text-sm font-bold opacity-50 hover:opacity-100 transition">
+                Cancel and return
+            </a>
+        </form>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = "/login";
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const editId = urlParams.get('edit');
+        const preview = document.getElementById('imagePreview');
+        const nameLabel = document.getElementById('fileName');
+
+        // --- 1. Edit Mode Initialization ---
+        if (editId) {
+            document.getElementById('pageTitle').innerText = "Edit Your Dish ✍️";
+            document.getElementById('pageSubtitle').innerText = "Update your recipe details below.";
+            document.getElementById('submitBtn').innerText = "Update Recipe";
+
+            // Fetch current post data to populate form
+            fetch('/posts')
+                .then(res => res.json())
+                .then(posts => {
+                    const post = posts.find(p => p.id == editId);
+                    if (post) {
+                        document.getElementById('title').value = post.title;
+                        document.getElementById('body').value = post.body;
+                        if (post.image_url) {
+                            preview.src = post.image_url;
+                            preview.style.display = 'block';
+                            nameLabel.innerText = "Click to replace photo";
+                        }
+                    }
+                })
+                .catch(err => console.error("Error fetching post for edit:", err));
+        }
+
+        // --- 2. Handle Image Preview ---
+        function handleFileSelect(input) {
+            const file = input.files[0];
+            if (file) {
+                nameLabel.innerText = file.name;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // --- 3. Unified Form Submission (Post & Put) ---
+        document.getElementById('uploadForm').onsubmit = async (e) => {
+            e.preventDefault();
+            
+            const btn = document.getElementById('submitBtn');
+            const originalText = btn.innerText;
+            btn.innerText = editId ? "Updating..." : "Posting...";
+            btn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('title', document.getElementById('title').value.trim());
+            formData.append('body', document.getElementById('body').value.trim());
+            
+            const imgFile = document.getElementById('image').files[0];
+            if(imgFile) {
+                formData.append('image', imgFile);
+            }
+
+            try {
+                const method = editId ? 'PUT' : 'POST';
+                const url = editId ? `/posts/${editId}` : '/posts';
+
+                const res = await fetch(url, { 
+                    method: method, 
+                    headers: { 
+                        'Authorization': `Bearer ${token.replace('Bearer ', '')}` 
+                    }, 
+                    body: formData 
+                });
+
+                if (res.ok) {
+                    // Redirect back to profile after an edit, or home after a new post
+                    window.location.href = editId ? "/profile" : "/";
+                } else {
+                    const errorData = await res.json();
+                    alert(errorData.detail || "Something went wrong.");
+                    btn.innerText = originalText;
+                    btn.disabled = false;
+                }
+            } catch (err) {
+                console.error("Submission Error:", err);
+                alert("Connection error. Is the server running?");
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>
